@@ -810,7 +810,7 @@ table{width:100%;border-collapse:collapse}
     <div><b>Distância não é caminho</b><p>A linha reta ignora ruas, rios e morros. O trajeto real é sempre igual ou maior.</p></div>
     <div><b>Empresa é pela raiz do CNPJ</b><p>“10 ou mais lojas” conta farmácias com a mesma raiz de CNPJ no país. Franquias e bandeiras com CNPJs diferentes ficam de fora.</p></div>
     <div><b>Manipulação é a declarada</b><p>Segue as atividades registradas na Anvisa. Não prova que a farmácia manipula, nem que as outras não manipulam.</p></div>
-    <div><b>Cor é intensidade</b><p>Cada estado tem uma cor só dele. Quanto mais forte o tom no modo claro, ou mais claro no modo escuro, maior o valor escolhido no filtro. Em cada estado, a escala se ajusta aos seus municípios.</p></div>
+    <div><b>Cor é intensidade</b><p>Cada estado tem sua cor, e os da mesma região têm cores próximas. Quanto mais forte o tom no modo claro, ou mais claro no modo escuro, maior o valor escolhido no filtro. Em cada estado, a escala se ajusta aos seus municípios.</p></div>
   </div>
 </div>
 </div>
@@ -832,7 +832,7 @@ const metros=m=>m==null?'sem dado':m<1000?fmt(m)+' m':fmt(m/1000,1)+' km',reais=
 const RG={1:'Norte',2:'Nordeste',3:'Sudeste',4:'Sul',5:'Centro-Oeste'};
 /* matiz de cada estado: famílias por região, com vizinhos em tons distintos */
 const HR={1:155,2:70,3:250,4:315,5:15};
-const HU={AM:150,PA:190,AP:130,RR:120,AC:175,RO:125,TO:160,MA:100,PI:70,CE:100,RN:45,PB:75,PE:40,AL:65,SE:35,BA:100,SP:270,MG:240,RJ:215,ES:265,PR:300,SC:335,RS:305,MT:5,GO:28,MS:340,DF:350};
+const HU={AM:162,PA:188,AP:166,RR:146,AC:180,RO:148,TO:168,MA:70,PI:50,CE:66,RN:44,PB:60,PE:38,AL:54,SE:32,BA:64,SP:256,MG:236,RJ:222,ES:246,PR:288,SC:304,RS:280,MT:350,GO:10,MS:334,DF:342};
 const CONF=['','Rua e também bairro ou CEP conferem com o IBGE','A rua confere; bairro e CEP não confirmam','Achada só pelo CEP','Achada só pelo bairro','Endereço não reconhecido'];
 const MOT={n:'a rua não foi encontrada no cadastro do IBGE',l:'a rua é longa ou se repete no município, e o número não resolveu',s:'o endereço não traz um nome de rua reconhecível',d:'a rua achada fica longe do bairro ou do CEP declarado'};
 const APX={c:'centro do CEP',b:'centro do bairro',r:'meio da rua',m:'centro da cidade'};
@@ -861,7 +861,7 @@ function cortes(vals,q){const v=vals.filter(x=>x!=null).sort((a,b)=>a-b);if(!v.l
 const classe=(v,c)=>{let i=0;while(i<c.length&&v>=c[i])i++;return i};
 const nivelCor=(v,c)=>c.length?classe(v,c)*5/c.length:3;
 /* tom: matiz do estado, claridade pelo valor (0 a 5) */
-const tom=(h,k)=>h==null?`oklch(${escuro?.27+k*.125:.95-k*.135} 0 0)`:`oklch(${escuro?.27+k*.115:.945-k*.115} ${.03+k*.022} ${h})`;
+const tom=(h,k)=>{const t=k/5,q=h>25&&h<80?1:0;return h==null?`oklch(${escuro?.34+t*.5:.93-t*.5} 0 0)`:`oklch(${escuro?.38+q*.05+t*(.41-q*.03):.93-t*(.38-q*.09)} ${escuro?.05+t*.065:.03+t*(.09+q*.035)} ${h})`};
 const pinta=(h,v,c)=>v==null||((cor==='num'||cor==='dens')&&v===0)?paleta.zero:tom(h,nivelCor(v,c));
 function postos(p){const s=p.map((v,i)=>[v,i]).sort((a,b)=>a[0]-b[0]),r=[];for(let i=0;i<s.length;){let j=i;while(j<s.length&&s[j][0]===s[i][0])j++;for(let k=i;k<j;k++)r[s[k][1]]=(i+j-1)/2;i=j}return r}
 function spearman(x,y){const a=postos(x),b=postos(y),n=x.length,ma=(n-1)/2;let s=0,p=0,q=0;for(let i=0;i<n;i++){const u=a[i]-ma,v=b[i]-ma;s+=u*v;p+=u*u;q+=v*v}return s/Math.sqrt(p*q)}
@@ -906,6 +906,7 @@ async function desenha(ajusta=true){const eu=++vez;$('aviso').textContent='Carre
     const fs=n==='rg'?g.features.filter(f=>f.properties.rg===est.id):g.features;
     corte=n==='uf'?cortes(deUF(est.id).map(m=>medir('m',m.cod)).filter(v=>v>0),6):n==='m'?[]:cortes(g.features.map(f=>medir('uf',f.properties.uf)),6);
     camada?.remove();divisa?.remove();grade?.remove();divisa=grade=null;listaB=[];for(const l of[nomes,pinos,apx,marca,bairros])l.clearLayers();
+    mapa.getPane('pinos').style.pointerEvents=n==='m'?'':'none';
     if(n==='m')grade=new Grade({pane:'grade',g:gr,cores:coresGrade(),minZoom:8}).addTo(mapa);
     camada=L.geoJSON({type:'FeatureCollection',features:fs},{style:estilo,onEachFeature(f,l){if(n==='m')return;
       const irmaos=()=>n==='br'?camada.getLayers().filter(x=>x.feature.properties.rg===f.properties.rg):[l];
@@ -948,7 +949,7 @@ function legenda(){const el=$('legenda'),n=est.nivel;
     $('verApx').onchange=async e=>{verApx=e.target.checked;pondoPinos(await pega(`lojas/${MC.get(est.id).uf}.json`))};return}
   const[no,d]=COR[cor],c=corte,h=n==='uf'?HU[est.id]:null,r=[];for(let i=0;i<=c.length;i++)r.push(`<span><i style="background:${tom(h,c.length?i*5/c.length:3)}"></i>${!c.length?'valor único':i===0?`até ${curto(c[0],d)}`:i===c.length?`${curto(c[i-1],d)} ou mais`:`${curto(c[i-1],d)} a ${curto(c[i],d)}`}</span>`);
   if(n==='uf')r.push(`<span><i style="background:var(--zero)"></i>${porte==='cem'?'fora do filtro ou sem dado':'zero ou sem dado'}</span>`);
-  el.innerHTML=`<b>${no}${cor==='idhm'?(n==='uf'?', 2010':', 2024'):''}, por ${n==='uf'?'município':'estado'}</b><span class="rampa">${r.join('')}</span>${n==='uf'?'':'<span class="nota">Cada estado tem uma cor; o tom segue esta escala.</span>'}`}
+  el.innerHTML=`<b>${no}${cor==='idhm'?(n==='uf'?', 2010':', 2024'):''}, por ${n==='uf'?'município':'estado'}</b><span class="rampa">${r.join('')}</span>`}
 function trilha(){const t=[['br','','Brasil']],m=est.nivel==='m'?MC.get(est.id):null,u=est.nivel==='uf'?est.id:m?.uf,r=est.nivel==='rg'?est.id:u?R.uf[u].rg:null;
   if(r)t.push(['rg',r,RG[r]]);if(u)t.push(['uf',u,R.uf[u].n]);if(m)t.push(['m',m.cod,m.n]);
   const a=t[t.length-2];$('voltar').hidden=!a;if(a){$('voltar').textContent='← Voltar';$('voltar').setAttribute('aria-label','Voltar para '+a[2]);$('voltar').onclick=()=>ir(a[0],a[1])}
